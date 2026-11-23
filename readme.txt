@@ -1,1 +1,1 @@
-System Design социальной сети
+System Design социальной сети похожей на ВК, Telegram
