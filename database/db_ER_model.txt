@@ -1,0 +1,356 @@
+
+// VK Social Network Database
+// PostgreSQL / DBML
+// https://dbdiagram.io
+
+// ========================================
+// USERS AND PROFILES
+// ========================================
+
+Table users {
+  id bigint [primary key, increment]
+  email varchar(255) [unique]
+  phone varchar(30) [unique]
+  password_hash text [not null]
+  is_active boolean [not null, default: true]
+  created_at timestamp [not null]
+}
+
+Table cities {
+  id bigint [primary key, increment]
+  name varchar(150) [not null]
+  country varchar(100)
+}
+
+Table user_profiles {
+  user_id bigint [primary key]
+  first_name varchar(100) [not null]
+  last_name varchar(100)
+  description text
+  city_id bigint
+  avatar_media_id bigint
+  birth_date date
+  updated_at timestamp
+}
+
+Table interests {
+  id bigint [primary key, increment]
+  name varchar(100) [unique, not null]
+}
+
+Table user_interests {
+  user_id bigint [not null]
+  interest_id bigint [not null]
+
+  indexes {
+    (user_id, interest_id) [pk]
+  }
+}
+
+// ========================================
+// MEDIA
+// ========================================
+
+Table media {
+  id bigint [primary key, increment]
+  owner_id bigint [not null]
+
+  media_type varchar(20) [not null, note: 'photo, video, audio']
+
+  bucket varchar(100) [not null, note: 'S3 bucket name']
+  object_key text [not null, note: 'S3 object key']
+
+  mime_type varchar(100) [not null]
+  file_size bigint [not null]
+
+  width integer
+  height integer
+  duration_seconds integer
+
+  created_at timestamp [not null]
+
+  indexes {
+    (bucket, object_key) [unique]
+    owner_id
+    media_type
+  }
+}
+
+Table media_variants {
+  id bigint [primary key, increment]
+  media_id bigint [not null]
+
+  variant_name varchar(50) [not null, note: 'original, thumbnail, small, medium, large']
+
+  bucket varchar(100) [not null]
+  object_key text [not null]
+
+  width integer
+  height integer
+
+  indexes {
+    (media_id, variant_name) [unique]
+  }
+}
+
+// ========================================
+// POSTS
+// ========================================
+
+Table posts {
+  id bigint [primary key, increment]
+  author_id bigint [not null]
+
+  description text
+
+  likes_count bigint [not null, default: 0]
+  views_count bigint [not null, default: 0]
+  comments_count bigint [not null, default: 0]
+
+  created_at timestamp [not null]
+  updated_at timestamp
+
+  indexes {
+    (author_id, created_at)
+  }
+}
+
+Table post_media {
+  post_id bigint [not null]
+  media_id bigint [not null]
+  position integer [not null, default: 0]
+
+  indexes {
+    (post_id, media_id) [pk]
+  }
+}
+
+Table hashtags {
+  id bigint [primary key, increment]
+  name varchar(100) [unique, not null]
+}
+
+Table post_hashtags {
+  post_id bigint [not null]
+  hashtag_id bigint [not null]
+
+  indexes {
+    (post_id, hashtag_id) [pk]
+  }
+}
+
+Table post_likes {
+  post_id bigint [not null]
+  user_id bigint [not null]
+  created_at timestamp [not null]
+
+  indexes {
+    (post_id, user_id) [pk]
+    (user_id, created_at)
+  }
+}
+
+Table post_views {
+  post_id bigint [not null]
+  user_id bigint [not null]
+  viewed_at timestamp [not null]
+
+  indexes {
+    (post_id, user_id) [pk]
+    user_id
+  }
+}
+
+Table comments {
+  id bigint [primary key, increment]
+  post_id bigint [not null]
+  author_id bigint [not null]
+  parent_id bigint
+  content text [not null]
+  created_at timestamp [not null]
+  updated_at timestamp
+
+  indexes {
+    (post_id, created_at)
+  }
+}
+
+// ========================================
+// FRIENDSHIPS AND RELATIONSHIPS
+// ========================================
+
+Table friendships {
+  user_id bigint [not null]
+  friend_id bigint [not null]
+  created_at timestamp [not null]
+
+  indexes {
+    (user_id, friend_id) [pk]
+  }
+
+  checks {
+    `user_id < friend_id`
+  }
+}
+
+Table friend_requests {
+  id bigint [primary key, increment]
+  sender_id bigint [not null]
+  receiver_id bigint [not null]
+  status varchar(20) [not null, default: 'pending', note: 'pending, accepted, rejected']
+  created_at timestamp [not null]
+
+  indexes {
+    (sender_id, receiver_id)
+  }
+}
+
+Table follows {
+  follower_id bigint [not null]
+  following_id bigint [not null]
+  created_at timestamp [not null]
+
+  indexes {
+    (follower_id, following_id) [pk]
+    following_id
+  }
+
+  checks {
+    `follower_id <> following_id`
+  }
+}
+
+Table romantic_relationships {
+  id bigint [primary key, increment]
+  user_id bigint [not null]
+  partner_id bigint [not null]
+
+  status varchar(30) [not null, note: 'pending, active, ended']
+
+  started_at timestamp
+  ended_at timestamp
+  created_at timestamp [not null]
+
+  checks {
+    `user_id <> partner_id`
+  }
+}
+
+// ========================================
+// CHATS AND MESSAGES
+// ========================================
+
+Table chats {
+  id bigint [primary key, increment]
+  chat_type varchar(20) [not null, note: 'private, group']
+  title varchar(255)
+  created_at timestamp [not null]
+}
+
+Table chat_members {
+  chat_id bigint [not null]
+  user_id bigint [not null]
+
+  joined_at timestamp [not null]
+
+  last_read_message_id bigint
+  last_read_at timestamp
+
+  indexes {
+    (chat_id, user_id) [pk]
+    user_id
+  }
+}
+
+Table messages {
+  id bigint [primary key, increment]
+  chat_id bigint [not null]
+  sender_id bigint [not null]
+
+  content text [not null]
+
+  created_at timestamp [not null]
+  edited_at timestamp
+
+  is_deleted boolean [not null, default: false]
+
+  indexes {
+    (chat_id, created_at)
+  }
+}
+
+// Optional: individual read receipts for every message
+
+Table message_read_receipts {
+  message_id bigint [not null]
+  user_id bigint [not null]
+  read_at timestamp [not null]
+
+  indexes {
+    (message_id, user_id) [pk]
+    (user_id, message_id)
+  }
+}
+
+// ========================================
+// RELATIONSHIPS
+// ========================================
+
+// Users
+
+Ref: user_profiles.user_id - users.id
+Ref: user_profiles.city_id > cities.id
+Ref: user_interests.user_id > users.id
+Ref: user_interests.interest_id > interests.id
+
+// Media
+
+Ref: media.owner_id > users.id
+Ref: media_variants.media_id > media.id
+Ref: user_profiles.avatar_media_id > media.id
+
+// Posts
+
+Ref: posts.author_id > users.id
+Ref: post_media.post_id > posts.id
+Ref: post_media.media_id > media.id
+
+Ref: post_hashtags.post_id > posts.id
+Ref: post_hashtags.hashtag_id > hashtags.id
+
+Ref: post_likes.post_id > posts.id
+Ref: post_likes.user_id > users.id
+
+Ref: post_views.post_id > posts.id
+Ref: post_views.user_id > users.id
+
+Ref: comments.post_id > posts.id
+Ref: comments.author_id > users.id
+Ref: comments.parent_id > comments.id
+
+// Friendships
+
+Ref: friendships.user_id > users.id
+Ref: friendships.friend_id > users.id
+
+Ref: friend_requests.sender_id > users.id
+Ref: friend_requests.receiver_id > users.id
+
+Ref: follows.follower_id > users.id
+Ref: follows.following_id > users.id
+
+Ref: romantic_relationships.user_id > users.id
+Ref: romantic_relationships.partner_id > users.id
+
+// Chats
+
+Ref: chat_members.chat_id > chats.id
+Ref: chat_members.user_id > users.id
+
+Ref: messages.chat_id > chats.id
+Ref: messages.sender_id > users.id
+
+Ref: chat_members.last_read_message_id > messages.id
+
+Ref: message_read_receipts.message_id > messages.id
+Ref: message_read_receipts.user_id > users.id
